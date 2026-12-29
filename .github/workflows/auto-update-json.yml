@@ -1,0 +1,109 @@
+name: Auto Update update.json
+
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Update update.json from release
+        env:
+          RELEASE_JSON: ${{ toJson(github.event.release) }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, re
+
+          release = json.loads(os.environ.get("RELEASE_JSON") or "{}")
+          if not release or release.get("draft") or release.get("prerelease"):
+              print("Skipping draft/prerelease or empty release.")
+              raise SystemExit(0)
+
+          path = "update.json"
+          if os.path.exists(path):
+              with open(path, "r", encoding="utf-8") as f:
+                  data = json.load(f)
+          else:
+              data = {}
+
+          tag = (release.get("tag_name") or "").strip()
+          body = (release.get("body") or "").strip()
+          page_url = release.get("html_url") or ""
+          assets = release.get("assets") or []
+
+          apk_assets = [
+              {
+                  "name": a.get("name", ""),
+                  "url": a.get("browser_download_url", ""),
+                  "size": a.get("size", -1),
+              }
+              for a in assets
+              if (a.get("name") or "").lower().endswith(".apk")
+          ]
+
+          tflite_asset = next(
+              (a for a in assets if (a.get("name") or "").lower().endswith(".tflite")),
+              None,
+          )
+          labels_asset = next(
+              (a for a in assets if (a.get("name") or "").lower() == "labels.txt"),
+              None,
+          )
+
+          if apk_assets or re.match(r"^v?\d+\.\d+\.\d+$", tag, re.I):
+              clean_ver = re.sub(r"^v", "", tag, flags=re.I)
+              parts = clean_ver.split(".")
+              if len(parts) >= 3 and all(p.isdigit() for p in parts[:3]):
+                  major, minor, patch = int(parts[0]), int(parts[1]), int(parts[2])
+                  version_code = major * 1_000_000 + minor * 1_000 + patch
+              else:
+                  version_code = data.get("versionCode", 1)
+
+              data["versionCode"] = version_code
+              data["versionName"] = clean_ver
+              data["notes"] = body or data.get("notes", "")
+              if page_url:
+                  data["pageUrl"] = page_url
+              if apk_assets:
+                  data["apks"] = apk_assets
+
+          if tflite_asset or re.match(r"^model-v?\d+$", tag, re.I):
+              m = re.search(r"(\d+)$", tag)
+              model_ver = int(m.group(1)) if m else int(data.get("modelVersion", 1)) + 1
+              data["modelVersion"] = model_ver
+              if tflite_asset:
+                  data["modelUrl"] = tflite_asset.get("browser_download_url", "")
+                  data["modelSize"] = tflite_asset.get("size", -1)
+              if labels_asset:
+                  data["labelsUrl"] = labels_asset.get("browser_download_url", "")
+              if body:
+                  data["modelNotes"] = body
+
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+
+          print("Updated update.json:", json.dumps(data, indent=2, ensure_ascii=False))
+          EOF
+
+      - name: Commit and push update.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add update.json
+          if git diff --cached --quiet; then
+            echo "No changes to update.json"
+          else
+            git commit -m "chore: auto-update update.json for ${{ github.event.release.tag_name }}"
+            git push origin main
+          fi
