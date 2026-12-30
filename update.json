@@ -5,5 +5,9 @@
   "modelVersion": 2,
   "modelUrl": "https://github.com/sanjidur-8267/PlantX/releases/download/model-v2/plant_disease_model.tflite",
   "modelNotes": "",
-  "modelSize": 6302640
+  "modelSize": 6302640,
+  "dbVersion": 1,
+  "dbUrl": "",
+  "dbNotes": "",
+  "dbSize": 516096
 }
