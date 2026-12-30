@@ -3,11 +3,12 @@
   "versionName": "1.0.0",
   "notes": "- Initial release of PlantX.",
   "modelVersion": 2,
-  "modelUrl": "https://github.com/sanjidur-8267/PlantX/releases/download/model-v2/plant_disease_model.tflite",
+  "modelUrl": "https://github.com/sanjidur-8267/PlantX/releases/download/bundle-v2/plant_disease_model.tflite",
   "modelNotes": "",
   "modelSize": 6302640,
   "dbVersion": 2,
-  "dbUrl": "https://github.com/sanjidur-8267/PlantX/releases/download/db-v2/plantx_agri.db",
+  "dbUrl": "https://github.com/sanjidur-8267/PlantX/releases/download/bundle-v2/plantx_agri.db",
   "dbNotes": "",
-  "dbSize": 516096
+  "dbSize": 516096,
+  "labelsUrl": "https://github.com/sanjidur-8267/PlantX/releases/download/bundle-v2/labels.txt"
 }
