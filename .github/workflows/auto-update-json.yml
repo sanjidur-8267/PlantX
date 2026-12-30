@@ -59,7 +59,12 @@ jobs:
               (a for a in assets if (a.get("name") or "").lower() == "labels.txt"),
               None,
           )
+          db_asset = next(
+              (a for a in assets if (a.get("name") or "").lower().endswith(".db")),
+              None,
+          )
 
+          # 1. APK Release (e.g. tag v1.1.0 or has .apk files)
           if apk_assets or re.match(r"^v?\d+\.\d+\.\d+$", tag, re.I):
               clean_ver = re.sub(r"^v", "", tag, flags=re.I)
               parts = clean_ver.split(".")
@@ -77,6 +82,7 @@ jobs:
               if apk_assets:
                   data["apks"] = apk_assets
 
+          # 2. AI Model Release (e.g. tag model-v2 or has .tflite file)
           if tflite_asset or re.match(r"^model-v?\d+$", tag, re.I):
               m = re.search(r"(\d+)$", tag)
               model_ver = int(m.group(1)) if m else int(data.get("modelVersion", 1)) + 1
@@ -88,6 +94,17 @@ jobs:
                   data["labelsUrl"] = labels_asset.get("browser_download_url", "")
               if body:
                   data["modelNotes"] = body
+
+          # 3. SQLite Database Release (e.g. tag db-v2 or has .db file)
+          if db_asset or re.match(r"^db-v?\d+$", tag, re.I):
+              m = re.search(r"(\d+)$", tag)
+              db_ver = int(m.group(1)) if m else int(data.get("dbVersion", 1)) + 1
+              data["dbVersion"] = db_ver
+              if db_asset:
+                  data["dbUrl"] = db_asset.get("browser_download_url", "")
+                  data["dbSize"] = db_asset.get("size", -1)
+              if body:
+                  data["dbNotes"] = body
 
           with open(path, "w", encoding="utf-8") as f:
               json.dump(data, f, indent=2, ensure_ascii=False)
